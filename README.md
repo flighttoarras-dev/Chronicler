@@ -28,7 +28,7 @@ The main view: live capture source health (Discord, OBS, Scribe, Tome), active s
 
 ![Primers](assets/screenshots/Primers.PNG)
 
-Two separate systems in one tab. The **Transcription Corpus** is a layered word list (System → Setting → Campaign) merged into the Whisper vocabulary before each transcription run. The system corpus ships with 22,000+ terms from the Foundry pf2e repo; the setting corpus has 3,000+ Golarion proper nouns from PathfinderWiki. Each campaign adds its own layer — PC and NPC names, key locations, faction names — with a static or dynamic update mode. The **Sage Primers** are markdown documents the AI assistant reads for campaign context: one for the campaign as a whole, one per character, and optional setting lore entries.
+Two separate systems in one tab. The **Transcription Corpus** is a layered word list (System → Setting → Campaign) merged into the Whisper vocabulary before each transcription run. The default corpus ships with 22,000+ pf2e system terms and 3,000+ Golarion setting proper nouns — swap in a different system or setting corpus for other games (DnD 5e, Greyhawk, etc.). Each campaign adds its own layer — PC and NPC names, key locations, faction names — with a static or dynamic update mode. The **Sage Primers** are markdown documents the AI assistant reads for campaign context: one for the campaign as a whole, one per character, and optional setting lore entries.
 
 ---
 
@@ -57,7 +57,7 @@ The full setup guide and technical reference is built into the dashboard itself.
 - **Multi-source capture** — OBS records session audio; SkaldEmitter (Vencord plugin) tags each voice line by speaker in real time; FLC Scribe streams every dice roll, chat message, and combat action from Foundry
 - **Per-speaker attribution** — audio is segmented by speaker before transcription, so the transcript knows who said what
 - **OBS mic mute sync** — when you self-mute in Discord, OBS mutes the mic source automatically via SkaldEmitter
-- **Layered vocabulary corpus** — Whisper runs with a merged word list built from 22,000+ pf2e system terms, 3,000+ Golarion proper nouns, and a per-campaign primer of PC/NPC names and locations
+- **Layered vocabulary corpus** — Whisper runs with a merged word list built from a system corpus (default: 22,000+ pf2e terms), a setting corpus (default: 3,000+ Golarion proper nouns), and a per-campaign primer of PC/NPC names and locations; swap in any system or setting corpus for other games
 - **Post-session pipeline** — five-stage pipeline (Align → Transcribe → Transcript → Distill → Ingest) runs overnight or on demand; each stage is tracked independently and can be re-run
 - **Structured archive** — every event (speech, roll, chat, world change) lands in PostgreSQL with pgvector embeddings for semantic search across the full campaign history
 - **Sage AI assistant** — MCP server answers plain-language questions about past sessions, grounded in real event data with timestamps and references; GM and player views enforced separately
@@ -73,8 +73,8 @@ The full setup guide and technical reference is built into the dashboard itself.
 | `process_session.py` | Gaming PC | Post-session pipeline — Whisper transcription, diarization, event merge, Tome ingest |
 | `chronicler_agent.py` | Gaming PC | Windows background agent — polls for pending sessions, triggers pipeline on schedule |
 | `merge_primers.py` | Gaming PC | Merges corpus layers (system + setting + campaign) into `corrections.json` before each Whisper run |
-| `rip-foundry.py` | Any | Builds system corpus — shallow-clones the pf2e Foundry repo and extracts 22,000+ entity names |
-| `rip-wiki.py` | Any | Builds setting corpus — scrapes PathfinderWiki API for 3,000+ Golarion proper nouns |
+| `rip-foundry.py` | Any | Builds the default system corpus from the pf2e Foundry repo (22,000+ entity names); adapt for any Foundry system |
+| `rip-wiki.py` | Any | Builds the default setting corpus from PathfinderWiki (3,000+ Golarion proper nouns); adapt for any wiki or setting reference |
 | `build.py` | Any | Assembles rip outputs into staged primer files ready to deploy |
 
 ---
@@ -84,9 +84,10 @@ The full setup guide and technical reference is built into the dashboard itself.
 ```
 Gaming PC                          Home Server (Unraid)
 ─────────────────────              ─────────────────────────────────────
-Discord audio                      Chronicler (sink.py)
-  └─ OBS capture           ──────▶   └─ session capture & storage
+Skald (Audio)                      Chronicler (sink.py)
+  └─ OBS recording         ──────▶   └─ session capture & storage
   └─ SkaldEmitter plugin             
+     (Discord voice events)
                                    Tome (FastAPI + PostgreSQL)
 Foundry VTT                          └─ session archive & vector store
   └─ FLC Scribe plugin    ──────▶    └─ campaign data
@@ -108,7 +109,7 @@ Windows Agent
 | Component | Role |
 |-----------|------|
 | **Chronicler** | Core service: session lifecycle, capture coordination, dashboard |
-| **Skald** | Whisper transcription engine with custom vocabulary corpus |
+| **Skald** | Audio capture subsystem — three modes: OBS-only recording, OBS + SkaldEmitter (Vencord plugin, per-speaker attribution and Discord mic mute sync), or Discord Bot (joins the voice channel and records per-speaker tracks without OBS) |
 | **Tome** | Storage layer: PostgreSQL + pgvector for sessions and embeddings |
 | **Sage** | MCP-based AI assistant — answers questions about past sessions |
 | **Scribe** | Foundry VTT plugin that captures chat logs and game events |
