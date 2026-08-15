@@ -12,7 +12,7 @@ Chronicler automatically captures, transcribes, and archives TTRPG sessions — 
 
 A session starts. Chronicler picks it up automatically: audio from OBS and Discord, chat from Foundry VTT. When the session ends, a pipeline kicks off overnight — audio gets transcribed with Whisper AI tuned to the campaign's vocabulary, everything lands in a structured database, and the AI assistant wakes up ready to answer questions about what happened.
 
-No manual exports. No copy-pasting into Notion. It just works.
+Chronicler is designed to be local-first. Session data stays on your own hardware — audio, transcripts, and campaign history never leave your network or pass through a public LLM. Sage runs against a local model by default, keeping everything private. A planned feature will allow optionally exposing all or part of session data to a public LLM for those who want it.
 
 ---
 
