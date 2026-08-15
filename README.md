@@ -88,6 +88,8 @@ Skald (Audio)                      Chronicler (sink.py)
   └─ OBS recording         ──────▶   └─ session capture & storage
   └─ SkaldEmitter plugin             
      (Discord voice events)
+  └─ Craig bot fork        ──────▶ (per-speaker Discord audio tracks)
+     (Docker container)
                                    Tome (FastAPI + PostgreSQL)
 Foundry VTT                          └─ session archive & vector store
   └─ FLC Scribe plugin    ──────▶    └─ campaign data
@@ -113,6 +115,7 @@ Windows Agent
 | **Tome** | Storage layer: PostgreSQL + pgvector for sessions and embeddings |
 | **Sage** | MCP-based AI assistant — answers questions about past sessions |
 | **Scribe** | Foundry VTT plugin that captures chat logs and game events |
+| **Craig bot fork** | Self-hosted Discord bot (Docker container) that joins the voice channel and records each speaker as a separate audio track — used as the Discord Bot mode in Skald |
 
 ---
 
