@@ -2,131 +2,107 @@
 
 **Self-hosted session intelligence for tabletop RPGs.**
 
-Chronicler automatically captures, transcribes, and archives TTRPG sessions — then makes them searchable and queryable through an AI assistant. Built for long-running campaigns where the story is too good to lose.
+Chronicler captures, transcribes, and archives TTRPG sessions automatically — then makes them searchable and queryable through a local AI assistant. Built for long-running campaigns where the story is too good to lose.
 
-> Active development. All screenshots show a live production instance running a Pathfinder 2e Kingmaker campaign.
+> Active development against a live instance running four concurrent Pathfinder 2e campaigns.
 
 ---
 
 ## What it does
 
-A session starts. Chronicler picks it up automatically: audio from OBS and Discord, chat from Foundry VTT. When the session ends, a pipeline kicks off overnight — audio gets transcribed with Whisper AI tuned to the campaign's vocabulary, everything lands in a structured database, and the AI assistant wakes up ready to answer questions about what happened.
+A session starts and Chronicler picks it up on its own: per-speaker audio from Discord, a backup recording from OBS, chat and dice from Foundry VTT. When the session ends, an overnight pipeline transcribes the audio with speech recognition tuned to the campaign's vocabulary, merges everything onto one timeline, and files it in a searchable database. By morning the assistant can answer questions about what happened.
 
-Chronicler is designed to be local-first. Session data stays on your own hardware — audio, transcripts, and campaign history never leave your network or pass through a public LLM. Sage runs against a local model by default, keeping everything private. A planned feature will allow optionally exposing all or part of session data to a public LLM for those who want it.
-
----
-
-## Sessions
-
-![Sessions](assets/screenshots/Sessions.png)
-
-The main view: live capture source health (Discord, OBS, Scribe, Tome), active session status, and the full session history table in one place. Chronicler knows when Foundry's world loads, starts the session automatically, and tracks every capture source independently. Every past session is catalogued with participants, duration, campaign, and pipeline status. A collapsible service log shows live output from the Chronicler process.
+**Local-first, and meant literally.** Audio, transcripts and campaign history stay on your own hardware. The assistant runs against a local model by default; nothing is sent to a public LLM unless you explicitly choose to.
 
 ---
 
-## Primers
+## How capture works
 
-![Primers](assets/screenshots/Primers.PNG)
+Three sources, captured independently, so no single failure loses a session.
 
-Two separate systems in one tab. The **Transcription Corpus** is a layered word list (System → Setting → Campaign) merged into the Whisper vocabulary before each transcription run. The default corpus ships with 22,000+ pf2e system terms and 3,000+ Golarion setting proper nouns — swap in a different system or setting corpus for other games (DnD 5e, Greyhawk, etc.). Each campaign adds its own layer — PC and NPC names, key locations, faction names — with a static or dynamic update mode. The **Sage Primers** are markdown documents the AI assistant reads for campaign context: one for the campaign as a whole, one per character, and optional setting lore entries.
+**Per-speaker voice.** A Discord client plugin taps each participant's audio stream separately, giving one file per person rather than one mixed recording. Speaker attribution then needs no guesswork — the transcript knows who spoke because the audio was already separated. Proven over a 3.6-hour session with six speakers and zero contested segments.
 
----
+**A backup recording.** OBS records in parallel, mic-only when per-speaker capture is active. It catches the one voice Discord never returns to a plugin: your own.
 
-## Settings
+**Chat and dice.** A Foundry VTT module streams chat messages, attack rolls, damage, saves, spells and combat events as structured data — so the record carries what was actually rolled, not just what people said about it.
 
-![Settings](assets/screenshots/Settings.png)
-
-All capture sources, session behaviour, pipeline scheduling, and campaign configuration in one place. Chronicler watches for the active Foundry world ID and switches campaigns automatically when you start a different game.
+Silence is stripped before transcription. A typical session is mostly quiet, and removing it cuts both processing time and the hallucinations that long silences provoke.
 
 ---
 
-## Docs
+## The pipeline
 
-![Docs — Architecture](assets/screenshots/DocsOverviewArchitecture.png)
+Everything after "session ended" runs unattended overnight.
 
-![Docs — Session Flow](assets/screenshots/DocsOverviewSessionFlow.png)
+1. **Align** — voice activity from the capture plugin is matched to the recording's timeline
+2. **Transcribe** — speech recognition on a local GPU, with the campaign's own vocabulary loaded
+3. **Correct** — proper nouns repaired against a layered corpus
+4. **Merge** — voice, chat and dice interleaved into one chronological record
+5. **Ingest** — every utterance and event stored with timestamps and vector-indexed for search
+6. **Back up** — the database dumped nightly, and the restore verified by actually performing it
 
-The full setup guide and technical reference is built into the dashboard itself. The Overview tab renders an interactive architecture diagram — Gaming PC components on the left, Docker host components on the right — with live ACTIVE/PLANNED status badges and a step-by-step session flow view. Other sections cover setup, pipeline scripts, troubleshooting, and agent handoff procedures.
-
----
-
-## Features
-
-- **Auto session start/stop** — Chronicler detects when Foundry VTT loads a world and starts the session automatically; stops on world unload
-- **Campaign auto-switching** — each Foundry world ID maps to a campaign; Chronicler switches context without any manual intervention
-- **Multi-source capture** — OBS records session audio; SkaldEmitter (Vencord plugin) tags each voice line by speaker in real time; FLC Scribe streams every dice roll, chat message, and combat action from Foundry
-- **Per-speaker attribution** — audio is segmented by speaker before transcription, so the transcript knows who said what
-- **OBS mic mute sync** — when you self-mute in Discord, OBS mutes the mic source automatically via SkaldEmitter
-- **Layered vocabulary corpus** — Whisper runs with a merged word list built from a system corpus (default: 22,000+ pf2e terms), a setting corpus (default: 3,000+ Golarion proper nouns), and a per-campaign primer of PC/NPC names and locations; swap in any system or setting corpus for other games
-- **Post-session pipeline** — five-stage pipeline (Align → Transcribe → Transcript → Distill → Ingest) runs overnight or on demand; each stage is tracked independently and can be re-run
-- **Structured archive** — every event (speech, roll, chat, world change) lands in PostgreSQL with pgvector embeddings for semantic search across the full campaign history
-- **Sage AI assistant** — MCP server answers plain-language questions about past sessions, grounded in real event data with timestamps and references; GM and player views enforced separately
-- **In-dashboard docs** — interactive architecture diagram, session flow walkthrough, setup guide, and troubleshooting all built into the app
+Each stage is idempotent, so a failed run can be repeated without duplicating anything.
 
 ---
 
-## Scripts
+## Transcription quality
 
-| Script | Where it runs | What it does |
-|--------|--------------|--------------|
-| `sink.py` | Docker host | Core Chronicler service — dashboard, event intake, session lifecycle, config |
-| `process_session.py` | Gaming PC | Post-session pipeline — Whisper transcription, diarization, event merge, Tome ingest |
-| `chronicler_agent.py` | Gaming PC | Windows background agent — polls for pending sessions, triggers pipeline on schedule |
-| `merge_primers.py` | Gaming PC | Merges corpus layers (system + setting + campaign) into `corrections.json` before each Whisper run |
-| `rip-foundry.py` | Any | Builds the default system corpus from the pf2e Foundry repo (22,000+ entity names); adapt for any Foundry system |
-| `rip-wiki.py` | Any | Builds the default setting corpus from PathfinderWiki (3,000+ Golarion proper nouns); adapt for any wiki or setting reference |
-| `build.py` | Any | Assembles rip outputs into staged primer files ready to deploy |
+Session audio is a hard case: overlapping speakers, invented proper nouns, hours of near-silence, and table talk mixed with in-character dialogue.
+
+**A layered vocabulary** feeds the recogniser terms it would otherwise mangle — a system layer, a setting layer, and a campaign layer. The defaults ship with 22,000+ Pathfinder 2e system terms and 3,000+ Golarion setting names, and the layers can be swapped for a different game. Each campaign adds its own: the party's names, the places they have been, the factions they have annoyed.
+
+**A spoiler rule governs the campaign layer.** A name enters a group's vocabulary when that group encounters it, never because another group did.
+
+**Hallucination filtering** removes the repetition loops speech recognition produces on quiet passages. Each segment is judged on its own text, and the thresholds come from measurement — a person repeating themselves at the table is not a hallucination, and losing real speech costs far more than keeping a stray line.
 
 ---
 
-## System overview
+## Sage — the assistant
 
-```
-Gaming PC                          Home Server (Unraid)
-─────────────────────              ─────────────────────────────────────
-Skald (Audio)                      Chronicler (sink.py)
-  └─ OBS recording         ──────▶   └─ session capture & storage
-  └─ SkaldEmitter plugin             
-     (Discord voice events)
-  └─ Craig bot fork        ──────▶ (per-speaker Discord audio tracks)
-     (Docker container)
-                                   Tome (FastAPI + PostgreSQL)
-Foundry VTT                          └─ session archive & vector store
-  └─ FLC Scribe plugin    ──────▶    └─ campaign data
-     (chat + world events)
-                                   Sage (MCP server)
-                                     └─ AI assistant over session history
+Sage answers questions about the campaign from the sessions themselves, running against a local model.
 
-Windows Agent
-  └─ post-session pipeline
-       ├─ primer merge (corpus → corrections.json)
-       ├─ Whisper transcription (TASMAS)
-       └─ Tome ingest
-```
+It reads **primers** — markdown you write for campaign context, one per character, plus setting notes — and an **identity record** that tells it who is a person and who is a character. That distinction matters more than it sounds: without it, a summary will cheerfully narrate a player's screen name as though it were a character who acted in the story.
+
+Identity is tracked by stable account identifier rather than display name, because display names change. When one does, Chronicler proposes the change for review rather than silently splitting one person in two, and keeps the former name as an alias so older sessions stay connected. Roles are recorded per campaign — the same person runs one table and plays a character at another.
+
+**Recaps are built by reading the whole session in passes**, not by retrieving a handful of excerpts. A three-hour session is far larger than any current model's context window, so summarising one is a different job from answering a question about it, and Chronicler treats them differently.
 
 ---
 
-## Components
+## Design principles
 
-| Component | Role |
-|-----------|------|
-| **Chronicler** | Core service: session lifecycle, capture coordination, dashboard |
-| **Skald** | Audio capture subsystem — three modes: OBS-only recording, OBS + SkaldEmitter (Vencord plugin, per-speaker attribution and Discord mic mute sync), or Discord Bot (joins the voice channel and records per-speaker tracks without OBS) |
-| **Tome** | Storage layer: PostgreSQL + pgvector for sessions and embeddings |
-| **Sage** | MCP-based AI assistant — answers questions about past sessions |
-| **Scribe** | Foundry VTT plugin that captures chat logs and game events |
-| **Craig bot fork** | Self-hosted Discord bot (Docker container) that joins the voice channel and records each speaker as a separate audio track — used as the Discord Bot mode in Skald |
+**Silence is the failure mode.** Nearly every expensive bug in this project looked fine: a correctly-sized file with nothing in it, a check that passed while nothing was recording, a chat log from another table that merged into a perfectly plausible transcript. Chronicler is built to make wrongness announce itself — assertions that fail loudly, a drift report comparing what is deployed against what is committed, and tests written from the bug that motivated them.
+
+**Nothing is applied without confirmation.** Where Chronicler infers something about people or campaigns, it proposes and waits. A wrong guess propagates silently and looks exactly like a fact.
+
+**Unknown is written down as unknown.** An empty field invites a language model to invent an answer. Chronicler fills gaps with the word instead of leaving them blank.
+
+**The source can outlive the recording.** Audio is deleted once ingested *and backed up*, never merely once ingested — for those sessions the database is the only remaining copy, and a backup that has never been restored is not a backup.
+
+---
+
+## Requirements
+
+- A machine to record on — the one you already play on is fine
+- A GPU for transcription and local inference. Developed against a 12 GB card, which is the target rather than the minimum ambition; larger cards allow bigger models and longer context
+- Docker for the services
+- Foundry VTT, for chat and dice capture
+- Discord, for voice
+
+Everything runs on a single machine if that is what you have. A separate server is supported, not required.
 
 ---
 
 ## Status
 
-Active development. Running live on a home Unraid server.
+Working and in weekly use: automatic session detection and capture, per-speaker transcription, the full overnight pipeline, campaign-scoped storage and search, nightly verified backups, and the dashboard that drives all of it.
 
-- Session capture and auto-start: **working**
-- Whisper transcription with vocabulary corpus: **working**
-- Foundry VTT chat log ingest: **working**
-- Tome storage and API: **working**
-- Dashboard: **working**
-- Sage AI assistant: **deployed, testing**
-- Post-transcription vocabulary backfeed: **in progress**
+In progress: making the assistant genuinely useful — currently a measurement problem more than a building one.
+
+See [TASKS.md](TASKS.md) for the roadmap.
+
+---
+
+## License
+
+See [LICENSE](LICENSE).

@@ -1,7 +1,20 @@
-# OS
-.DS_Store
-Thumbs.db
-
-# Editor
-.vscode/
-*.swp
+# ─────────────────────────────────────────────────────────────────────────
+# THIS BRANCH IS DOCUMENTATION ONLY.
+#
+# The code lives on master and is not published. On this branch every source
+# directory is untracked, which means a plain `git add -A` will happily stage
+# the entire system -- it did once, including compiled bytecode. These rules
+# make that mistake a no-op instead of a disclosure.
+#
+# Add files here by name. Never with -A or -u.
+# ─────────────────────────────────────────────────────────────────────────
+*
+!.gitignore
+!LICENSE
+!README.md
+!TASKS.md
+!assets/
+!assets/screenshots/.gitkeep
+# Screenshots stay on disk but out of the repo: every published one showed a
+# private address, service ports, or real session rows. Un-ignore a replacement
+# by name once it has been taken with those fields cleared.

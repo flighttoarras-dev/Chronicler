@@ -1,57 +1,81 @@
-# Chronicler — Task List
+# Chronicler — Roadmap
 
-Work is grouped A–E. Items marked ✅ are complete; 🔒 means blocked on a prerequisite.
+Versions widen who the system serves: the person running it, then their players, then anything beyond the home network. Work sharing an audience shares a threat model, so it ships together.
 
----
+Deliberately slow. Most work is a patch; minor versions are rare by design, so **1.0** still means something when it arrives.
 
-## A — Primers & Campaign Data
-
-- [ ] **A1** Fill in `campaign.md` and PC primer stubs for all 4 campaigns; spot-check each with a live Sage query
-- [x] **A2** Primer import — file upload (`.txt` / `.md`) to dashboard Tome tab; optional Ollama restructuring pass that splits raw notes into structured primer sections; covers Google Doc exports and existing notes
-- [ ] **A3** Campaign archive/restore — seal inactive campaigns, remove from active views in dashboard and Sage query dropdown
+**1.0 = Chronicler runs a session end to end, unattended, on a machine set up from the documentation alone** — no hardcoded paths, no manual pipeline steps, no undocumented patches.
 
 ---
 
-## B — Dashboard
+## Done
 
-- [x] **B1** Pipeline log panel — streams `process_session.py` stdout/stderr to `pipeline_log.json` via the Windows agent; `GET /pipeline-log` in sink.py; collapsible panel in Sessions tab, auto-opens when a run starts
-- [ ] **B2** Audio file management — Sessions tab lists and allows deletion of OBS audio files
-- [ ] **B3** Tome API health dot + service uptime — probe `TOME_API_URL` on 30 s loop, show uptime counter in status bar
-- [ ] **B4** OBS audio fixes
-  - Manual: disable Desktop Audio, add Application Audio Capture (Discord process only)
-  - Code: SkaldEmitter reads initial mute state from `VoiceStateStore` on `start()` so OBS mic syncs without a toggle
-- [ ] **B5** SkaldEmitter: in-session Discord chat capture — `MESSAGE_CREATE` events via FluxDispatcher; opt-in toggle per campaign; channel ID configurable per campaign in `chronicler_config.json`; new `discord_message` event type in sink.py
-- [ ] **B6** Between-session Discord archive — continuous capture via Discord bot (not Vencord plugin); dedup by snowflake message ID; images downloaded at capture time (CDN URLs expire); story vs. chatter filtering deferred to Sage RAG at query time. Design before building.
+Capture and pipeline are working and in weekly use.
+
+- **Per-speaker voice capture** — one audio stream per participant, so attribution needs no guesswork. Verified across a 3.6-hour session with six speakers and no contested segments
+- **Automatic session detection** — starts and stops with the virtual tabletop, with grace periods and an inactivity watchdog for the times it does not stop cleanly
+- **The overnight pipeline** — align, transcribe, correct, merge, ingest; unattended and re-runnable
+- **Silence stripping** — cuts processing time and the hallucinations that long silences cause
+- **Layered transcription vocabulary** — system, setting and campaign, with a spoiler rule on the campaign layer
+- **Hallucination filtering** — judged per segment, thresholds measured rather than guessed
+- **Campaign-scoped storage** — every event tagged, with name matching that cannot cross between campaigns
+- **Nightly backups with a verified restore** — the dump is restored into a scratch database and compared row by row
+- **Identity tracking** — people by stable account id rather than display name, with rename detection, aliases, and per-campaign roles
+- **A dashboard for all of it** — capture health, session history, pipeline control, primers, settings
+- **A drift report** — compares what is deployed against what is committed, and never fixes anything itself
+
+## Next — capture is trustworthy, the system is configurable
+
+- Campaign vocabulary generated from the sessions themselves
+- Externalise remaining hardcoded paths and hardware assumptions
+- A setup script, so a new machine is a documented procedure rather than a memory exercise
+- Review and edit a transcript before it is committed to the database
+- Session and campaign metadata editing
+- Filter events the GM marked secret
+
+## Then — the assistant answers usefully
+
+Currently a measurement problem more than a building one. A capability probe runs the same questions across configurations — as deployed, at the limits of a mid-range GPU, and at the limits of a large one — so decisions about what to build come from evidence rather than intuition.
+
+Known and being worked:
+
+- **Retrieval depth** — answering from a handful of excerpts cannot summarise a session
+- **Grounding** — the assistant will invent campaign history when asked about something that does not exist. This outranks everything else, because it makes the correct answers untrustworthy too
+- **Chunked summarisation** — a session is far larger than any current context window, so recaps must be built in passes
+- Real campaign and character primers, which measurably improve every answer
+- Session summaries and reports worth publishing
+
+## Then — assets and a wiki
+
+- Capture images shown during play: maps, tokens, portraits, handouts
+- Export campaign history to a personal wiki
+
+## Then — players
+
+- Scoped access, so a player sees their campaign and what their character would know
+- Session summaries delivered where the group already talks
+- Security review — this is the version where the threat model changes
+
+## Then — 1.0
+
+- Installable and unattended, from the documentation alone
+- Test coverage of the paths that have so far only ever run by hand
+
+## Later
+
+- Sync to external note tools
+- Campaign management: archiving, merging, handing a finished campaign to a player
+- An alternative capture path for groups not using the primary one
+- Separating adventure content from group history, so two groups can run the same adventure without leaking each other's discoveries
 
 ---
 
-## C — Sage AI
+## Principles
 
-- [ ] **C1** Sage access tiers — enforce local Ollama as default; cloud AI opt-in only via config flag; remove `OPENAI_API_KEY` from required environment
-- [ ] **C2** LLM distillation agent — Ollama/Qwen reads raw events after ingest and writes structured primer content back to Tome
-- [ ] **C3a** Auto-gen pipeline: Session Summary (Narrative + RP Stats, in-world dates) — runs last in the overnight pipeline, scoped to `session_id` via direct event retrieval (not RAG)
-- [ ] **C3b** Auto-gen pipeline: Session Summary (Combat + Combat Stats) — same pipeline, separate prompt
-- [ ] **C3c** 🔒 Auto-gen pipeline: Obsidian Wiki update — player-facing markdown written to vault. Blocked on: Obsidian installed + `obsidian_vault_path` in `chronicler_config.json` + vault folder structure defined
-- [ ] **C4** Post-transcription vocabulary backfeed — Ollama reads transcripts, proposes proper noun additions to Whisper vocabulary list
-- [ ] **C5** PC primer generation via Sage — player submits character info through a dashboard form; Sage/Ollama generates a structured primer locally and saves it to Tome
-- [ ] **C6** Campaign primer prompt export — generates a ready-to-paste prompt template for use with Claude.ai or ChatGPT against published adventure path content (public material only); resulting primer imported back into Tome. This is the only sanctioned cloud AI path.
+**Silence is the failure mode.** Nearly every expensive bug here looked fine. Work is judged by whether it makes wrongness announce itself.
 
----
+**Nothing is applied without confirmation.** Where Chronicler infers something about people or campaigns, it proposes and waits.
 
-## D — Infrastructure & Setup
+**One machine is the target.** Most people will not have a dedicated server, so a mid-range GPU is the case that matters — not the compromise.
 
-- [ ] **D1** Document all hardcoded path dependencies in `process_session.py` and `chronicler_agent.py` (TowerVAC hostname, NVIDIA UUID, SMB mount path, etc.)
-- [ ] **D2** 🔒 Externalize hardcoded values into `chronicler_config.json`. Blocked on D1.
-- [ ] **D3** Windows setup script (`setup-windows.ps1`) — one-time setup for a new Chronicler install
-  - [ ] **D3a** Z: drive persistent mapping (`net use /persistent:yes`)
-  - [ ] **D3b** `netsh portproxy` — `127.0.0.1:9876` → Docker host (required for SkaldEmitter)
-  - [ ] **D3c** ChroniclerAgent startup shortcut (`pythonw.exe` → Startup folder)
-  - [ ] **D3d** SSH known_hosts check — verify passwordless SSH to Docker host before first pipeline run
-  - [ ] **D3e** 🔒 Machine-specific values (NVIDIA UUID, hostnames, paths). Blocked on D2.
-- [ ] **D4** Dev script: `build-skald.ps1` — `pnpm build` + copy `renderer.js` to Vencord dist (dev workflow only)
-
----
-
-## E — End of Project
-
-- [ ] **E1** Final audit — confirm all config values are in `chronicler_config.json`, no orphan hardcodes remain, `SETUP.md` reflects actual working state
+**The source can outlive the recording.** Once the audio is deleted, the database is the only copy.
