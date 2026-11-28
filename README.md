@@ -4,7 +4,7 @@
 
 Chronicler captures, transcribes, and archives TTRPG sessions automatically — then makes them searchable and queryable through a local AI assistant. Built for long-running campaigns where the story is too good to lose.
 
-> Active development against a live instance running four concurrent Pathfinder 2e campaigns.
+> Active development against a live instance running five concurrent Pathfinder 2e campaigns.
 
 ---
 
@@ -83,21 +83,22 @@ Identity is tracked by stable account identifier rather than display name, becau
 
 ## Requirements
 
-- A machine to record on — the one you already play on is fine
-- A GPU for transcription and local inference. Developed against a 12 GB card, which is the target rather than the minimum ambition; larger cards allow bigger models and longer context
-- Docker for the services
+- A Windows machine to record on — the one you already play on is fine
+- A GPU for transcription and local inference. A 12 GB card is the case the design targets, not a compromise; larger cards allow bigger models and longer context. Development runs on a 24 GB card, which is why the 12 GB path is tested deliberately rather than assumed
 - Foundry VTT, for chat and dice capture
 - Discord, for voice
 
-Everything runs on a single machine if that is what you have. A separate server is supported, not required.
+**One machine, one process.** Chronicler runs as a single native Python process — no containers, no services to orchestrate, nothing to deploy. It began split across a desktop and a home server; that split is gone, and the machine you play on is now the only supported arrangement.
 
 ---
 
 ## Status
 
-Working and in weekly use: automatic session detection and capture, per-speaker transcription, the full overnight pipeline, campaign-scoped storage and search, nightly verified backups, and the dashboard that drives all of it.
+Working and in weekly use: automatic session detection and capture, per-speaker transcription, the full overnight pipeline, campaign-scoped storage and search, nightly verified backups, and the dashboard that drives all of it. As of November 2026: 30 sessions captured, 25 ingested, across five campaigns.
 
 In progress: making the assistant genuinely useful — currently a measurement problem more than a building one.
+
+Known broken, and written down rather than quietly omitted: images shown during play are captured as events and paths, but the files themselves are not retrieved — the asset host refuses unauthenticated requests.
 
 See [TASKS.md](TASKS.md) for the roadmap.
 

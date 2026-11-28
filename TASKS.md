@@ -47,7 +47,7 @@ Known and being worked:
 
 ## Then — assets and a wiki
 
-- Capture images shown during play: maps, tokens, portraits, handouts
+- Retrieve the images shown during play: maps, tokens, portraits, handouts. The events and the paths are already captured; fetching the files is not working yet
 - Export campaign history to a personal wiki
 
 ## Then — players
